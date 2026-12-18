@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>X2 零售舱 · 任务泳道图</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 system-ui,sans-serif;color:#1b3149;background:#f5f8fc;height:100dvh;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+button,select,input[type=search],a{padding:6px 11px;border:1px solid #cfdae6;border-radius:7px;background:white;cursor:pointer;text-decoration:none;color:#263f56}
+button:hover,a:hover{background:#edf4fc}
+header,nav,footer{display:flex;align-items:center;gap:10px;padding:10px 18px;flex-wrap:wrap}
+header{background:#142e47;color:white;padding-block:14px}
+h1{font-size:19px;line-height:1.2;margin:0 12px 0 0}
+h1 span{color:#7ce2d2;margin-right:10px}
+progress{width:115px;height:9px;accent-color:#49d4ae}
+#sync{margin-left:auto;color:#a6e6cf}
+#sync.error{color:#ffbd99}
+nav{background:white;border-bottom:1px solid #d8e3ee;gap:6px}
+#module{max-width:175px}
+#search{width:175px;cursor:text}
+#matches{color:#566a80}
+#minus{margin-left:auto}
+#viewport{overflow:auto;flex:1;cursor:grab;overscroll-behavior:none;min-height:0;user-select:none;scrollbar-color:#9bafc3 #edf1f6}
+#viewport.drag{cursor:grabbing}
+#board{width:2304px;position:relative}
+#heads{display:flex;position:sticky;top:0;z-index:5;background:white;box-shadow:0 2px 6px #17324a18}
+#heads div{width:288px;text-align:center;padding:12px 0;border-right:1px solid #dce5ef;font-weight:650;font-size:16px;border-top:4px solid var(--lane)}
+#heads small{font-size:12px;margin-left:12px;color:#61748a;font-weight:500}
+#tracks{background:repeating-linear-gradient(90deg,#fff 0 287px,#dbe5ef 287px 288px,#f7fafe 288px 575px,#dbe5ef 575px 576px);position:relative}
+#tracks:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 143px,#c5d2df 143px 145px,transparent 145px 288px);pointer-events:none}
+.phase{position:relative;background:#e6edf6;border-block:1px solid #cdd9e6;height:44px}
+.phase div{position:sticky;left:0;width:fit-content;padding:9px 18px;display:flex;gap:18px;align-items:center}
+.phase b{font-size:16px}
+.phase span{color:#526880}
+.phase em{font-style:normal;color:#0d6560}
+.flow{position:relative;height:90px;border-bottom:1px dashed #e5ebf1;--color:#336baf;--fill:#fff;--edge:#b2cbe5}
+.flow.local{--color:#697c99;--fill:#f6f8fc;--edge:#c7d3e1}
+.flow.exception{--color:#b8661a;--fill:#fff9ef;--edge:#e3c599}
+.flow.done{--color:#008361;--fill:#dcf7e9;--edge:#63bf99}
+.line{position:absolute;height:3px;background:var(--color);top:44px}
+.line:before,.line:after{position:absolute;content:"";background:var(--color)}
+.line:before{width:10px;height:10px;border-radius:50%;left:-4px;top:-4px}
+.line:after{width:14px;height:16px;right:-1px;top:-7px;clip-path:polygon(0 0,100% 50%,0 100%)}
+.reverse{transform:rotate(180deg)}
+.node{position:absolute;display:flex;align-items:center;top:9px;height:72px;width:216px;transform:translateX(-50%);border:1px solid var(--edge);border-left:4px solid var(--color);background:var(--fill);box-shadow:0 2px 4px #132d440b;border-radius:9px;padding:4px 6px;gap:5px}
+.node.wide{width:345px}
+.node input{width:17px;height:17px;flex:none;accent-color:#008361;cursor:pointer;margin:0 3px}
+.node button{border:none;background:none;text-align:left;padding:0;width:100%;line-height:1.3}
+.node strong{display:block;font-size:14px}
+.node strong b{font-size:12px;color:var(--color);margin-right:6px}
+.node small{display:block;color:#465e77;font-size:12px;margin-top:3px}
+.node:hover{outline:2px solid var(--color)}
+.done small{color:#13684e}
+footer{background:#fff;color:#53667b;border-top:1px solid #dae3ed;font-size:13px}
+footer i{width:10px;height:10px;display:inline-block;border-radius:3px;margin-right:5px}
+#help{margin-left:auto}
+dialog{margin:auto 0 auto auto;width:min(460px,95vw);height:100%;max-height:100%;border:0;padding:25px;color:inherit;box-shadow:-10px 0 40px #17324a20}
+dialog::backdrop{background:#102b4038}
+dialog h3{margin:22px 0 4px;font-size:14px;color:#32628e}
+dialog p{margin:0;line-height:1.8}
+dialog button{margin-right:5px}
+#close{float:right}
+[hidden]{display:none!important}
+@media(max-width:850px){header,nav,footer{padding:6px;gap:5px}#help{display:none}#sync{margin:0}h1{font-size:16px}}
+#tabs{display:flex;gap:3px;background:#0c2339;padding:4px;border-radius:9px}
+#tabs button{color:#dbeaf9;border:0;background:transparent;font-weight:600}
+#tabs button[aria-pressed=true]{background:white;color:#163352}
+.functional :is(#jump,#fit,#plus,#minus,#scale,footer){display:none}
+#kanban{display:flex;flex:1;min-height:0}
+#menu{width:230px;flex:none;background:#fff;border-right:1px solid #dee6ee;overflow:auto;padding:12px 9px}
+#menu button{display:flex;width:100%;align-items:center;justify-content:space-between;border:0;margin-bottom:4px;padding:10px 9px}
+#menu small{color:#56728c;font-variant-numeric:tabular-nums}
+#menu [aria-pressed=true]{background:#dbeafc;color:#174e90;font-weight:650}
+#menu p{color:#63768a;font-size:12px;padding:0 9px}
+#columns{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(4,minmax(225px,1fr));gap:14px;padding:0 16px 18px;min-width:0}
+#columns section{min-height:100%;border-radius:8px}
+#columns h3{position:sticky;top:0;background:#f5f8fc;margin:0;padding:17px 3px 12px;border-bottom:3px solid var(--tone);font-size:16px}
+#columns h3 span{float:right;font-weight:500;color:var(--tone)}
+#columns article{background:white;border:1px solid #dce4ed;border-radius:10px;padding:13px;margin-top:12px;box-shadow:0 2px 5px #12334d08;cursor:grab}
+#columns section:last-child article{background:#e9f9f1;border-color:#a5dac6}
+#columns article small{color:#536e86}
+#columns article b{float:right;color:#325576}
+#columns article p{margin:3px 0 12px;color:#496279;font-size:13px}
+#columns button{border:0;padding:0;background:transparent;color:#286194}
+#columns .openTask{display:block;text-align:left;font-weight:650;color:#19344e;font-size:16px;margin:8px 0}
+#columns button:hover{text-decoration:underline}
+.actions{display:flex;justify-content:space-between;font-size:12px;align-items:center;border-top:1px solid #dce5ed;margin-top:10px;padding-top:10px}
+.actions select{color:var(--tone);padding:3px 6px}
+.deps{color:#157461;font-size:12px}
+.pending{color:#a35917}
+.target{background:#dfeefd;outline:2px dashed var(--tone)}
+#columns section>div:empty:after{content:"暂无任务";display:block;text-align:center;padding:25px 0;color:#62778d}
+@media(max-width:800px){#kanban{flex-direction:column}#menu{display:flex;width:100%;padding:4px}#menu button{width:auto;white-space:nowrap;gap:10px}#menu p{display:none}}
+</style>
+<header><h1><span>X2</span>零售舱项目看板</h1><div id="tabs"><button id="flowTab" aria-pressed="true">流程泳道图</button><button id="boardTab" aria-pressed="false">功能看板</button></div><progress id="progress" max="120"></progress><b id="total"></b><span id="sync" role="status">读取进度中</span><button id="bind" hidden>关联项目进度.csv</button><a id="download" href="/download" download="项目进度.csv">下载 CSV</a></header>
+<nav>
+<select id="jump" aria-label="跳转阶段"><option value="">跳转到阶段…</option></select>
+<input id="search" type="search" placeholder="搜索任务、接口或编号" aria-label="搜索任务">
+<select id="module" aria-label="模块"><option value="">全部模块</option></select>
+<select id="priority" aria-label="优先级"><option value="">优先级</option><option>P0</option><option>P1</option><option>P2</option></select>
+<select id="status" aria-label="状态"><option value="">全部状态</option><option>未完成</option><option>已完成</option><option>待开始</option><option>待验收</option><option value="待验">原记录 · 待验</option><option>已实测</option><option>进行中</option><option>已有产物</option></select>
+<button id="reset">重置</button><span id="matches"></span>
+<button id="minus" aria-label="缩小">−</button><button id="scale" title="恢复 100%">100%</button><button id="plus" aria-label="放大">＋</button><button id="fit">适应宽度</button>
+</nav>
+<div id="viewport" tabindex="0"><div id="board"><div id="heads"></div><div id="tracks"></div></div></div>
+<div id="kanban" hidden><aside id="menu"><p>功能板块　·　完成数 / 总数</p></aside><div id="columns"></div></div>
+<footer><span><i style="background:#336baf"></i>跨部门传递</span><span><i style="background:#697c99"></i>内部任务</span><span><i style="background:#b8661a"></i>异常分支</span><span><i style="background:#008361"></i>已完成</span><span id="help">中键或空白处拖动　Ctrl + 滚轮缩放　点击文字查看验收与前置任务</span></footer>
+<dialog id="detail"><button id="close">关闭</button><div id="info"></div></dialog>
+<script>
+const tasks = [
+  ["A01", "确认机型与权限", "待验", "—", "核对实机、固件、夹爪版模型、SDK 和上肢授权", "版本清单能定位到同一台机器", "缺项禁止动作", "P0", "基础设施与控制权 03-02/03-03"],
+  ["A02", "分开运行工作空间", "待验", "—", "分别记录 aimdk 和导航终端的包路径及域号", "各自加载正确版本，列出需互通的话题", "同名包冲突先清理环境", "P0", "基础设施与控制权 03-02/03-03"],
+  ["A03", "接入设备健康信息", "待验", "A01", "读取故障、姿态、电量及控制源并标时间", "模拟陈旧数据会撤销运行许可", "拒绝新单并通知值守", "P0", "基础设施与控制权 03-02/03-03"],
+  ["A04", "验证停止与接管", "待验", "A03", "与受训人员确认厂商停机、接管、复位流程", "演练后有停止原因、接管人和复位条件", "未通过只做离线测试", "P0", "基础设施与控制权 03-02/03-03"],
+  ["A05", "建立唯一动作执行者", "待验", "A02", "导航、手臂、夹爪和迎宾动作请求统一仲裁", "并发请求只能有一个有效执行者，旧请求失效", "拒绝抢占并记录", "P0", "基础设施与控制权 03-02/03-03"],
+  ["A06", "建立逐件日志", "待验", "—", "生成订单、件、尝试和命令编号，记录意图及结果", "一次尝试能串起图像、状态、业务回执", "写入失败禁止新动作", "P0", "基础设施与控制权 03-02/03-03"],
+  ["A07", "对齐各设备时间", "待验", "A02", "对比 PC1、PC2、本机时钟和采集延迟", "可将图像配对到对应关节样本并给出误差", "时差未定禁用动态融合", "P0", "基础设施与控制权 03-02/03-03"],
+  ["A08", "验证运行许可", "待验", "A03,A04,A05,A06", "注入失联、抢占和日志不可写事件", "任何一项失效都阻止下一条动作并触发现场处置", "禁止自动复位", "P0", "基础设施与控制权 03-02/03-03"],
+  ["H01", "识别左右夹爪", "已实测", "A02", "查询 GetHandType 并核对左右类型", "两侧均返回 CLAW，留存时间", "仅检查链路，不改 CAN ID", "P0", "夹爪反馈与持物判定 03-02/03-06"],
+  ["H02", "拆分双侧实时反馈", "已实测", "H01", "订阅 /aima/hal/joint/hand/state，按左右数组和 name 建索引", "两侧均有连续 position、velocity、effort、state、faultcode 记录", "任一侧离线单独标记", "P0", "夹爪反馈与持物判定 03-02/03-06"],
+  ["H03", "检出陈旧状态", "待验", "H02,A07", "检测帧龄、间隔、倒序、单侧缺失及故障码", "回放冻结帧或缺侧能阻止抓取", "转人工核对", "P0", "夹爪反馈与持物判定 03-02/03-06"],
+  ["H04", "核验控制通道", "待验", "H03,A08", "核对当前模式、指令单位、关节方向和另一侧保持语义", "单侧请求不会改动另一侧或手臂目标", "未验证时禁用输出", "P0", "夹爪反馈与持物判定 03-02/03-06"],
+  ["H05", "标定空爪行程", "待验", "H04", "在受控工位分别记录左右空载开合轨迹", "每侧有开度映射、空闭区间和响应时间", "运动异常立即按现场规程处置", "P0", "夹爪反馈与持物判定 03-02/03-06"],
+  ["H06", "建立持物样本", "待验", "H05", "对标准商品采集夹持、空抓、滑移和受阻样本", "附视频真值并注明各字段是否有效", "不把 effort 直接解释为牛顿", "P0", "夹爪反馈与持物判定 03-02/03-06"],
+  ["H07", "训练或配置持物判据", "待验", "H06", "按侧别和包装比较行程、速度及可用负载信号", "留出样本能区分空、疑似持物、未知并给混淆表", "证据冲突输出未知", "P0", "夹爪反馈与持物判定 03-02/03-06"],
+  ["H08", "检查释放状态", "待验", "H05", "比较张开反馈与释放前状态", "区分已张开、未到位和超时", "不据此单独确认交付", "P0", "夹爪反馈与持物判定 03-02/03-06"],
+  ["V01", "绑定双腕序列号", "已实测", "A02", "PC2 按序列号抓拍并分侧遮挡复核", "左 243223071283，右 313123070344，各有彩照", "错侧禁用标定", "P0", "腕部视觉与标定 03-02"],
+  ["V02", "建立连续彩色采集", "待验", "V01", "为每帧记录侧别、序号、采集与接收时刻", "双路连续采集可统计帧率、掉帧及延迟分位数", "断流使旧帧失效", "P0", "腕部视觉与标定 03-02"],
+  ["V03", "获取深度数据", "待验", "V01", "读取每台 D405 深度、单位、内参和畸变参数", "已知距离平面可恢复米制距离并标无效像素", "深度无效不输出抓点", "P0", "腕部视觉与标定 03-02"],
+  ["V04", "对齐彩色和深度", "待验", "V02,V03", "按同机内外参配准并检查时差", "标定板边缘重合，有像素残差报告", "拒绝跨侧或跨时配对", "P0", "腕部视觉与标定 03-02"],
+  ["V05", "建立关节正解", "待验", "A01,A07", "用夹爪版模型对齐关节名称、零位、轴向和躯干链", "多姿态实测腕部与正解一致，记录误差", "核对模型与实物版本", "P0", "腕部视觉与标定 03-02"],
+  ["V06", "标定夹爪工具中心", "待验", "V05,H05", "分别测量腕到两指夹持中心的变换及接近轴", "左右工具坐标和开合方向可复现", "偏差大时重测安装", "P0", "腕部视觉与标定 03-02"],
+  ["V07", "采集手眼标定对", "待验", "V04,V05,A08", "左右分别采集多方向标定板图像和同时刻腕姿", "每组有时间、腕姿、板姿及有效角点", "剔除模糊或重复姿态", "P0", "腕部视觉与标定 03-02"],
+  ["V08", "求解腕到相机变换", "待验", "V07", "分侧求解手眼外参并绑定序列号和模型版本", "独立文件保留方向、单位、残差及版本", "退化重采", "P0", "腕部视觉与标定 03-02"],
+  ["V09", "验证整条坐标链", "待验", "V06,V08", "用未参与标定的姿态测同一已知点", "各姿态转换后落在抓取误差预算内", "分查时差、工具中心、外参", "P0", "腕部视觉与标定 03-02"],
+  ["V10", "建立标准商品图库", "待验", "—", "拍目标及相似品、空货位、遮挡样本并标 SKU", "验证集按采集批次隔离，有负例", "补易混样本", "P0", "腕部视觉与标定 03-02"],
+  ["V11", "识别货位内商品", "待验", "V10,V02", "输出候选 SKU、掩膜、实例编号和可信度", "能区分正确、错品和无把握", "不确定暂停", "P0", "腕部视觉与标定 03-02"],
+  ["V12", "恢复三维抓取目标", "待验", "V11,V09", "从掩膜剔除货架和深度离群点，求中心及朝向", "输出带坐标系、时间戳和不确定度的目标", "有效点不足换观察位", "P0", "腕部视觉与标定 03-02"],
+  ["V13", "维持目标跟踪", "待验", "V12", "逐帧核对同一实例、相对位移和遮挡", "移动相邻商品时不会跳到另一件", "失锁停止接近并重观测", "P0", "腕部视觉与标定 03-02"],
+  ["N01", "勘测零售舱", "待验", "—", "量货架、交付口、通道、玻璃和禁入区", "标出哪些点同一站位可达，哪些必须走动", "未定处列为待测", "P0", "建图及移动到站（移动场景） 03-02/03-03"],
+  ["N02", "检查雷达与惯导", "进行中", "A02,A07", "确认真机来源，检查扶正、逐点时间及 IMU 连续性", "直走与转身均有时序和断流统计", "数据异常先排查链路", "P0", "建图及移动到站（移动场景） 03-02/03-03"],
+  ["N03", "采集三维地图", "进行中", "N01,N02,A08", "用现有建图流程采集闭环路线并保留原始记录", "返回起点后比对墙角、重影及偏航偏差", "漂移超预算重新采集", "P0", "建图及移动到站（移动场景） 03-02/03-03"],
+  ["N04", "生成二维地图", "已有产物", "N03", "合并点云并投影，保存 YAML、PGM 和版本", "比例、原点、墙线与实测场地吻合", "玻璃漏检处单独标禁行区", "P0", "建图及移动到站（移动场景） 03-02/03-03"],
+  ["N05", "验证重定位", "待验", "N04", "多处冷启动，对比地图与实时点云及 TF", "记录各次位姿误差和重定位耗时", "定位丢失禁行", "P0", "建图及移动到站（移动场景） 03-02/03-03"],
+  ["N06", "登记工作站位", "待验", "N01,V06", "为货架、交付口、待命区登记朝向和可达区", "站位表绑定地图版本、货位和允许手臂", "不可达换候选站位", "P0", "建图及移动到站（移动场景） 03-02/03-03"],
+  ["N07", "验证空手导航", "进行中", "N05,N06,A08", "先检查路径再测去程、返程、障碍和取消", "记录终点平移、偏航误差及停止响应", "取消后确认停止再重定位", "P0", "建图及移动到站（移动场景） 03-02/03-03"],
+  ["N08", "精调货架站位", "待验", "N07", "比较局部货架观测与设计站位，收臂后修正", "横向、距离、朝向进入可操作区", "超限重新导航", "P0", "建图及移动到站（移动场景） 03-02/03-03"],
+  ["N09", "判定站稳", "待验", "A08", "同时检查行走结束、速度、姿态波动与持续时间", "稳定窗口内均合格才发放带时效的站稳许可", "身体移动立刻撤销", "P0", "建图及移动到站（移动场景） 03-02/03-03"],
+  ["N10", "验证携物移动能力", "待验", "N07,H07,K09", "验证运控切换、夹持持续性和携物路径净空", "受控测试中手臂目标与持物反馈连续", "未通过仅允许同站交付", "P0", "建图及移动到站（移动场景） 03-02/03-03"],
+  ["K01", "划定可用工作空间", "待验", "N01,V06", "测量站姿下各臂覆盖区及邻近障碍", "给出可达货层、盲区和允许接近方向", "调整货位或站位", "P0", "抬臂、逆解与轨迹 03-02"],
+  ["K02", "建立碰撞模型", "待验", "K01", "加入躯干、另一臂、相机、线缆、货架与商品包络", "已知干涉样例被拒绝", "补模型后复测", "P0", "抬臂、逆解与轨迹 03-02"],
+  ["K03", "定义观察姿态", "待验", "K01", "选腕相机能看到目标且手指不挡视野的姿态", "有收臂位、观察位及对应实拍视场", "切换观察方向", "P0", "抬臂、逆解与轨迹 03-02"],
+  ["K04", "实现逆运动学", "待验", "V05,V06", "以实测关节为初值反求目标工具位姿的候选关节角", "正解回代记录位置、角度误差和无解返回", "无解不发命令", "P0", "抬臂、逆解与轨迹 03-02"],
+  ["K05", "筛选逆解", "待验", "K02,K04", "检查关节限位余量、奇异性、碰撞与解连续性", "可拒绝跳解、触限和干涉样例", "换方向或换站位", "P0", "抬臂、逆解与轨迹 03-02"],
+  ["K06", "生成抬臂轨迹", "待验", "K03,K05", "从当前姿态经中间点到观察位，逐段检查扫掠空间与速度约束", "离线回放全程无碰撞且轨迹连续", "重新选择中间点", "P0", "抬臂、逆解与轨迹 03-02"],
+  ["K07", "确认上肢接管", "待验", "H04,N09", "核对官方模式反馈和控制权，首个目标衔接当前关节", "接管前后无指令跳变，已阻断导航残留", "模式未知不执行", "P0", "抬臂、逆解与轨迹 03-02"],
+  ["K08", "验证空手抬臂", "待验", "K06,K07", "在受控工位执行已验证轨迹并记录关节跟踪误差", "到位且稳定，腕部图像清晰，记录全程偏差", "超差按现场流程暂停", "P0", "抬臂、逆解与轨迹 03-02"],
+  ["K09", "规划携物与撤回", "待验", "K02,K05", "分别规划持物退出、同站搬运、携物准备位与空手收臂路径", "加入商品包络后路径仍可行，能回到收臂位", "无退出路径禁止伸入", "P0", "抬臂、逆解与轨迹 03-02"],
+  ["B01", "建立商品主数据", "待验", "—", "关联 SKU、规格、价格、库存、包装、货位和上下架状态", "同款多货位可追溯到具体库存", "无主数据不售", "P0", "SK01 咨询与订单受理 03-01/03-03"],
+  ["B02", "接入咨询入口", "待验", "B01", "接入灵心知识库与屏幕点选，识别商品和问题", "规格有依据，信息缺失能追问", "语音失败切屏幕", "P0", "SK01 咨询与订单受理 03-01/03-03"],
+  ["B03", "查询实时价格库存", "待验", "B01", "用 MCP 适配业务服务，标注模拟或正式环境", "价格变化和停售立即反映到答复", "查询失败不承诺有货", "P0", "SK01 咨询与订单受理 03-01/03-03"],
+  ["B04", "生成订单草稿", "待验", "B02,B03", "逐项展示商品、数量、单价、优惠与总价", "顾客修改后旧草稿失效", "歧义回到确认", "P0", "SK01 咨询与订单受理 03-01/03-03"],
+  ["B05", "获取顾客确认", "待验", "B04", "锁定已确认版本并提交支付请求", "未确认不能进入支付后流程", "取消清理草稿", "P0", "SK01 咨询与订单受理 03-01/03-03"],
+  ["B06", "核验支付回调", "待验", "B05,A06", "对照业务系统核验订单号、金额、支付状态和事件唯一性", "口头已付、重复回调及金额不符均不新增取货", "状态不明查询原单", "P0", "SK01 咨询与订单受理 03-01/03-03"],
+  ["B07", "预留库存", "待验", "B06", "按可用库存原子预留，记录预留号", "并发抢最后一件只有一单成功", "已付缺货转店员按规则处理", "P0", "SK01 咨询与订单受理 03-01/03-03"],
+  ["B08", "拆分逐件任务", "待验", "B07", "每个单位生成唯一 item_id 并持久化入队", "同款两件有两个件号，重复请求返回原记录", "冲突锁单", "P0", "SK01 咨询与订单受理 03-01/03-03"],
+  ["B09", "领取下一件", "待验", "B08,A08", "核对未交付、设备可用和执行权，记录本件意图", "同一件只有一个在途尝试", "已有未决意图先查证", "P0", "SK01 咨询与订单受理 03-01/03-03"],
+  ["G01", "选定作业站位", "待验", "B09,K01", "按货位和交付口选手臂及同站或移动路线", "同站已确认可达，移动分支另需 N08 和 N10（携物时）", "条件不满足不启动", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G02", "确认到站", "待验", "G01,N09", "核验目标货位与站稳许可，移动分支复验局部误差", "站位正确且停止，持续监视身体姿态", "站不稳不抬手", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G03", "抬手至观察位", "待验", "G02,K08", "重新核对模式、当前关节与抬臂路径", "末端到观察位并收到新图像", "跟踪异常中止", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G04", "锁定本件目标", "待验", "G03,V13", "将订单 SKU、货位和当前候选逐一比对", "唯一目标实例及可信三维姿态", "错品暂停，遮挡走 R02", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G05", "生成预抓位", "待验", "G04,K05", "按标准商品模板计算夹持中心、接近轴和预留间隙", "预抓位在商品外，手指有张开空间", "重新选方向", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G06", "完成动作前核验", "待验", "G05,K09,A08", "CM01 校验目标新鲜度、站稳、可达、退出及交付路径", "全部条件匹配本件才签发一次执行许可", "任一变化使许可失效", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G07", "确认预张开", "待验", "G06,H05", "按实测宽度准备夹爪并读回行程", "目标侧到位，另一侧不变", "卡滞停止接近", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G08", "到达预抓位", "待验", "G07", "跟踪轨迹到商品前方，比较实际和目标工具位姿", "到位后取得新一帧同步观测", "超差退出并重算", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G09", "计算视觉误差", "待验", "G08,V13", "在工具系求目标与夹持中心的横向、深度和方向差", "输出带时刻、可信度和实例号的误差", "丢目标禁止沿旧方向推进", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G10", "逐步修正与接近", "待验", "G09,K05", "每次限幅修正后重采 G09，复核路径和剩余距离", "连续满足抓取容差且未超过迭代或时间上限", "发散、遮挡或站位变化即暂停", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G11", "执行闭合", "待验", "G10,H07", "落盘闭合意图，按已验模板发送一次请求", "记录命令号和随后到达的状态序列", "未收到反馈不重复夹", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G12", "判断初始夹持", "待验", "G11", "比较运动前后开度、速度、故障和有效负载信号", "输出空抓、疑似持物或未知", "空抓走 R01，未知走 R05", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G13", "执行短距离试提", "待验", "G12,K09", "仅在疑似持物且路径可行时试提并同步采图", "有抬升前后腕姿及对应物体证据", "疑似滑移停止搬运", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G14", "确认物体随动", "待验", "G13", "比较物体相对夹爪及货架的变化，融合 H07", "目标随夹爪离开原位且夹持稳定才记为持有", "遮挡或证据冲突转 R05", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G15", "退出货架", "待验", "G14", "沿验证过的退出路径避开层板及邻品", "商品完全脱离货架且未碰邻品", "接触异常暂停", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["G16", "监视搬运中滑移", "待验", "G14", "持续比较开度漂移、物体相对运动和帧龄，直到释放", "全程能定位首次异常时刻", "掉落或失联走 R05", "P0", "SK02 / SK03 单件取货 03-02"],
+  ["D01", "搬到交付区", "待验", "G15,G16", "同站沿 K09 转移，跨站需 N10、重新站稳及接管", "到交付口外等待位，目标仍在手", "携物条件未验证禁止行走", "P0", "SK03 交付与结算 03-02/03-03"],
+  ["D02", "检查交付口", "待验", "D01", "记录交付前画面，区分空闲、已占用、人员进入和未知", "可放置空间已确认且无人进入操作区", "物品占用走 R03，人员进入按现场流程", "P0", "SK03 交付与结算 03-02/03-03"],
+  ["D03", "对准放置点", "待验", "D02,K05", "按局部观测重算放置姿态与路径", "商品落在允许区域且获得支撑证据", "支撑不明不松爪", "P0", "SK03 交付与结算 03-02/03-03"],
+  ["D04", "发送释放请求", "待验", "D03,A06", "复查交付口，写入释放意图后执行一次", "记录释放时间、命令号和件号", "响应不明禁止重复投放", "P0", "SK03 交付与结算 03-02/03-03"],
+  ["D05", "验证夹爪脱离", "待验", "D04,H08", "比较释放前后行程和视觉粘连迹象", "夹爪张开且商品未粘连", "状态未知走 R05", "P0", "SK03 交付与结算 03-02/03-03"],
+  ["D06", "撤出手臂", "待验", "D05,K09", "沿空手退出路径撤离交付区", "机械臂离开交付口并回到安全姿态", "未撤出暂不提示顾客", "P0", "SK03 交付与结算 03-02/03-03"],
+  ["D07", "核验交付实物", "待验", "D06,D02,G14", "CM01 比对前后图、目标跟踪、释放证据和数量增量", "指定区域恰新增本件且 SKU 一致，固化证据", "错品、错数或被提前取走走 R05", "P0", "SK03 交付与结算 03-02/03-03"],
+  ["D08", "记账并结算库存", "待验", "D07", "CM02 持久化交付事实，按件号将预留转为实扣", "重复处理同件只结算一次", "不确定锁定该件并查账", "P0", "SK03 交付与结算 03-02/03-03"],
+  ["D09", "回写业务结果", "待验", "D08", "保存待发送结果，按接口粒度回传并核对回执", "逐件可追踪，全部完成才标整单成功", "超时走 R04", "P0", "SK03 交付与结算 03-02/03-03"],
+  ["D10", "完成订单与待命", "待验", "D09", "核对件数和券状态，提示取货，释放执行权并回待命", "未完件回 B09，已交付件不可再次调度", "数量不符冻结订单", "P0", "SK03 交付与结算 03-02/03-03"],
+  ["R01", "恢复明确空抓", "待验", "G12", "确认空爪且无交付，撤回重观测，换姿态或同款重试一次", "尝试号增加，件号不变，再失败转人工", "禁止无限重试", "P0", "SK04 异常恢复 03-03/03-06"],
+  ["R02", "处理有限遮挡", "待验", "G04", "优先寻找无遮挡同款或重新规划观察位", "重做身份、站位和可达核验", "无可信目标暂停", "P0", "SK04 异常恢复 03-03/03-06"],
+  ["R03", "等待交付口清空", "待验", "D02", "在已验证等待条件内提示清空并持续监测持物", "清空后重新检查 D02 才继续", "超时或持物异常转人工", "P0", "SK04 异常恢复 03-03/03-06"],
+  ["R04", "恢复回传短断", "待验", "D08", "凭件号查业务状态，未收到才补传同一结果", "回执唯一，机械动作次数不变", "未查明保留待对账", "P0", "SK04 异常恢复 03-03/03-06"],
+  ["R05", "冻结实物未知件", "待验", "A06", "记录最后可靠位置、图像和夹爪状态，通知店员", "库存保持锁定，人工核实前不补抓", "疑似损坏、掉落同样处理", "P0", "SK04 异常恢复 03-03/03-06"],
+  ["R06", "处理账有实无", "待验", "B07", "比对货位、预留及盘点结果", "店员核实后按业务规则处理退款或调整", "不擅自换不同商品", "P0", "SK04 异常恢复 03-03/03-06"],
+  ["R07", "恢复未完订单", "待验", "A06", "启动先扫描未决意图，按未动作、已交付、未知分流", "分别安全续接、只补传或锁定人工", "禁止启动后重放全部动作", "P0", "SK04 异常恢复 03-03/03-06"],
+  ["R08", "处理故障接管", "待验", "A04,A08", "停止受理，执行厂商认可的现场规程并留痕", "复位授权、设备复检、未决件核对均通过才恢复", "接管不算自动恢复", "P0", "SK04 异常恢复 03-03/03-06"],
+  ["P01", "建立包装配置", "待验", "B01,V10", "登记尺寸、质量、材质、禁夹区、允许姿态", "每款关联模板和实测约束", "规格外禁止自动上架", "P1", "CM03 多品类与多件 03-04"],
+  ["P02", "验证瓶类模板", "待验", "P01,G14", "估计瓶轴并选择避开瓶盖的夹持带", "偏移后仍能夹稳，未挤损", "透明区域深度无效时拒抓", "P1", "CM03 多品类与多件 03-04"],
+  ["P03", "验证罐类模板", "待验", "P01,G14", "拟合罐体轴线，评估曲面接触与滑移", "试提无滑落、罐壁无损", "剔除反光离群点后重估", "P1", "CM03 多品类与多件 03-04"],
+  ["P04", "验证盒类模板", "待验", "P01,G14", "求相对平面和朝向，选可夹对面", "旋转后接近方向随动，不压角", "夹宽不够换方向", "P1", "CM03 多品类与多件 03-04"],
+  ["P05", "验证袋类模板", "待验", "P01,G14", "识别可支撑区域，避开空边和封口", "形变后仍可确认持有且无破损", "形态不明转人工", "P1", "CM03 多品类与多件 03-04"],
+  ["P06", "对比多姿态策略", "待验", "P02,P03,P04,P05,R02", "分包装、扰动比较固定模板与位姿自适应", "保留每组原始结果、无损检查和失败图", "异形候选也需 G06", "P1", "CM03 多品类与多件 03-04"],
+  ["P07", "调度组合订单", "待验", "B08,D10", "逐件循环，模拟中间一件失败及交付口占用", "已完成件不重发，部分交付有明细", "未决件锁定", "P1", "CM03 多品类与多件 03-04"],
+  ["U01", "录入新品", "待验", "P01", "店员为规格内新品拍 6–10 张多角度参考图，录入价格与卖点", "生成草稿及开始时间", "缺视角补拍", "P1", "SK05 新品上架 03-07"],
+  ["U02", "生成识别特征", "待验", "U01", "对照相似商品测试新品辨识", "能区分新旧 SKU，保留版本", "混淆则补样本", "P1", "SK05 新品上架 03-07"],
+  ["U03", "绑定并验证模板", "待验", "U02,P06", "匹配包装模板，必要时一次示教，试抓 5 次", "留存试抓结果、耗时和示教次数", "未通过保持下架", "P1", "SK05 新品上架 03-07"],
+  ["U04", "发布与回滚", "待验", "U03", "店员确认后同步商品、货位、库存及灵心知识库", "查询、购买与实际抓取使用同一版本", "任一环节失败回滚", "P1", "SK05 新品上架 03-07"],
+  ["C01", "实现排队播报", "待验", "B08", "连续接单并按队列估算等待时间", "有序号、入队、开工、结束和等待时长", "重复单不重复入队", "P2", "并发与方言 03-05/03-08"],
+  ["C02", "隔离咨询会话", "待验", "C01,B02", "取货中处理独立咨询，切换顾客上下文", "不打断动作，不污染在途订单", "交互故障隔离", "P2", "并发与方言 03-05/03-08"],
+  ["C03", "接入方言音频", "待验", "B02", "核实 only_voice 权限，验证 16 kHz PCM 分段并接讯飞转写", "成都话、武汉话分别留匿名测试转写", "网络失败回普通话或屏幕", "P2", "并发与方言 03-05/03-08"],
+  ["C04", "抽取组合需求", "待验", "C03", "解析预算、偏好、商品和数量，低可信逐项追问", "输出可修订多件草稿", "矛盾条件先澄清", "P2", "并发与方言 03-05/03-08"],
+  ["C05", "确认组合购买", "待验", "C04,P07", "屏幕列明细并复述，复用 B05 至 B09", "最终交付与确认版本逐项匹配", "修改后重新确认", "P2", "并发与方言 03-05/03-08"],
+  ["M01", "匿名统计驻足", "待验", "—", "按会话去重记录驻足时间和对话事件", "能按日汇总且不保存人脸", "数据不足不推断顾客身份", "P2", "SK06 营销与 SK01 导购 03-09/03-10"],
+  ["M02", "验证迎宾互锁", "待验", "M01,A08", "只在空闲、安全区无人且执行权可用时申请迎宾", "取货或有人靠近时动作被阻断，统计误触发", "无法判定则禁用动作", "P2", "SK06 营销与 SK01 导购 03-09/03-10"],
+  ["M03", "发放优惠券", "待验", "M01", "屏幕扫码发券，记录券号及活动，NFC 可选", "可追踪领券与订单关联", "重复领取按券规则处理", "P2", "SK06 营销与 SK01 导购 03-09/03-10"],
+  ["M04", "核销与统计", "待验", "M03,D09", "按业务规则幂等核销，汇总驻足、对话、领券、下单、核销", "逐日输出各步人数与转化率，零分母标无样本", "账券不符进入对账", "P2", "SK06 营销与 SK01 导购 03-09/03-10"],
+  ["M05", "追问模糊需求", "待验", "B02", "提取预算、人群、场景和偏好，记录需求变化", "明确缺失条件并保留最新约束", "有冲突先询问", "P2", "SK06 营销与 SK01 导购 03-09/03-10"],
+  ["M06", "推荐与搭配", "待验", "M05,B03", "过滤停售缺货和超预算项，再做跨品类比较，可结合时段天气", "推荐理由可追溯，合计金额符合预算", "无解说明原因", "P2", "SK06 营销与 SK01 导购 03-09/03-10"],
+  ["M07", "动态替换", "待验", "M06", "模拟缺货或偏好变化，重新查询并说明差异", "用户接受后更新 B04，记录采纳与轮次", "不静默修改已确认订单", "P2", "SK06 营销与 SK01 导购 03-09/03-10"],
+  ["T01", "验证业务模拟闭环", "待验", "B09,R07", "用模拟动作和支付跑正常、重复和重启路径", "每件只有一条结算，模拟标记明确", "失败不接真机", "P0", "集成与交付 03-01/03-02/03-03/03-06"],
+  ["T02", "联调首单", "待验", "T01,D10,R08", "固定站位、单臂、标准商品、测试订单完成取放", "证据能对应一笔订单、一件实物、一次结算", "记录首个失败技能", "P0", "集成与交付 03-01/03-02/03-03/03-06"],
+  ["T03", "执行异常对照", "待验", "T02,R01,R03,R04,R05,R06", "按验收矩阵注入异常，基线保留全部安全保护", "逐例保存恢复耗时和账实结果", "未知件不计自动成功", "P0", "集成与交付 03-01/03-02/03-03/03-06"],
+  ["T04", "分级长测", "待验", "T03", "执行 1、4、8 小时逐级测试，记录故障及维护区间", "可用时长、有效订单、接管及停机可复算", "上一级未通过先修复回归", "P0", "集成与交付 03-01/03-02/03-03/03-06"],
+  ["T05", "打包部署", "待验", "T02", "冻结版本、依赖、地图、标定、配置、启停和回滚手册", "第二人从干净环境复现，附许可和自研、第三方、AI 辅助清单", "部署方式与现场权限不符先协调", "P0", "集成与交付 03-01/03-02/03-03/03-06"],
+  ["T06", "组织现场值守", "待验", "T04,T05", "按预约准备五个工作日每天八小时的交接、盘点、补货及充电记录", "每班有开闭店核对和故障交接，运营赛另按资格排班", "有人值守条件不满足暂停", "P0", "集成与交付 03-01/03-02/03-03/03-06"]
+];
+
+const departments = ['顾客交互','订单与库存','执行调度','导航与站稳','上肢控制','视觉感知','夹爪反馈','交付与运维'];
+// Each row carries a task ID, sender, recipient, and the exchanged information.
+const phases = [
+  ['订单受理','确认商品并生成逐件任务',[
+    'B01 11 商品目录与货位表',
+    'B02 01 咨询意图与商品关键词',
+    'B03 10 返回在售状态、价格、库存',
+    'B04 10 订单版本、明细与金额',
+    'B05 01 顾客确认的订单版本',
+    'B06 11 核对支付回执与订单金额',
+    'B07 11 预留数量与预留号',
+    'B08 12 订单号、件号、SKU、货位',
+    'B09 22 领取唯一在途件并记录意图'
+  ]],
+  ['到站与抬手','固定站位直接检查站稳，移动时先定位并对位',[
+    'G01 23 货位、交付口与候选站位',
+    'N05 33 移动时核对地图与当前位姿',
+    'N07 23 移动时下发空手导航目标',
+    'N08 33 修正货架距离与偏航',
+    'N09 32 返回稳定窗口与许可时限',
+    'G02 24 目标站位和有效站稳许可',
+    'K07 42 确认控制模式与关节起点',
+    'G03 45 到观察位后请求新图像'
+  ]],
+  ['识别与接近','目标锁定后循环观测和修正，收敛后闭合',[
+    'V11 55 候选 SKU、掩膜与可信度',
+    'V12 55 同步深度与关节姿态',
+    'V13 55 跟踪同一商品实例',
+    'G04 54 目标位姿、坐标系与时间戳',
+    'G05 44 夹持中心、接近轴与预抓位',
+    'K04 44 由工具目标求关节候选解',
+    'K05 44 限位、碰撞与连续性',
+    'G06 42 提交可达性与退出路径核验',
+    'G07 46 下发预张开并核对开度',
+    'G08 45 到达预抓位，请求复测',
+    'G09 54 返回横向、深度与方向误差',
+    'G10 45 限幅修正后回到 G09 复测'
+  ]],
+  ['抓取与试提','反馈与视觉共同确认持物，持续检测滑移',[
+    'G11 46 发送一次闭合请求与命令号',
+    'G12 64 返回空抓、疑似持物或未知',
+    'G13 45 疑似持物时试提并触发采图',
+    'G14 54 确认物体随动且已离架',
+    'G16 62 持续上报滑移与反馈帧龄',
+    'G15 44 沿已验证路径退出货架'
+  ]],
+  ['交付与结算','仅跨站交付使用携物路线，到站复核站稳与控制权',[
+    'N10 32 跨站前确认携物路线已验证',
+    'D01 24 同站转移或跨站后重新接管',
+    'D02 54 交付口空闲与放置区域',
+    'D03 44 对准目标并确认支撑',
+    'D04 46 记录意图后发送释放请求',
+    'D05 64 开度到位、商品已脱离',
+    'D06 45 撤臂完成，请求复核交付口',
+    'D07 51 返回件号、SKU、数量增量与证据',
+    'D08 11 按件号结算一次库存',
+    'D09 17 回传结果并核对业务回执',
+    'D10 10 余件回 B09，完成后提示取货'
+  ]],
+  ['异常恢复','按触发条件选择分支，实物未知时锁定该件',[
+    'R01 65 明确空抓 → 重观测，最多重试一次',
+    'R02 54 遮挡 → 换观察位或同款实例',
+    'R03 50 交付口占用 → 清空后复查 D02',
+    'R04 17 回执超时 → 查单并补传原结果',
+    'R05 27 实物未知 → 锁件并请求核实',
+    'R06 71 实物缺货 → 盘点并核对预留',
+    'R07 21 重启 → 查询未决件及回执',
+    'R08 27 安全异常 → 停止受理并接管'
+  ]],
+  ['系统与通信','开发准备 · 建立控制权、时间同步及运行许可',[
+    'A01 72 机型、固件、SDK 与授权清单',
+    'A02 22 核对 ROS 域与工作空间',
+    'A03 72 设备健康、故障与采样时间',
+    'A04 27 停止请求与接管复位记录',
+    'A05 24 唯一动作执行权与互锁',
+    'A06 21 逐件意图、命令号及执行结果',
+    'A07 25 PC1、PC2 与本机时间偏差',
+    'A08 22 许可失效测试与日志校验'
+  ]],
+  ['建图与站位','开发准备 · 工作地图与站位配置',[
+    'N01 73 货架、玻璃、交付口与禁行区',
+    'N02 33 雷达点云与 IMU 同步检查',
+    'N03 33 三维地图及闭环误差',
+    'N04 33 投影栅格与地图版本',
+    'N06 34 工作站位、允许手臂与朝向'
+  ]],
+  ['双腕与标定','开发准备 · 每侧相机和工具独立标定',[
+    'V01 55 侧别与 D405 序列号',
+    'V02 55 连续彩色图与采集时刻',
+    'V03 55 深度、内参与单位',
+    'V04 55 同机 RGB-D 配准与时差',
+    'V05 45 关节正解与腕部位姿',
+    'V06 46 标定两指夹持中心与工具轴',
+    'V07 45 同步腕姿与标定板图像',
+    'V08 54 腕到相机的外参与版本',
+    'V09 54 独立点位的坐标链验证误差',
+    'V10 15 SKU、相似品与空货位样本'
+  ]],
+  ['夹爪通信','开发准备 · 确认反馈可用，再建立持物判据',[
+    'H01 26 调用 GetHandType 核对左右类型',
+    'H02 62 订阅 /aima/hal/joint/hand/state',
+    'H03 62 上报断流、错序与故障码',
+    'H04 46 核对控制模式与单侧保持语义',
+    'H05 64 回传开度映射与空闭区间',
+    'H06 56 关联夹持、受阻与滑移真值',
+    'H07 64 返回持物分类与置信依据',
+    'H08 64 返回释放行程与超时状态'
+  ]],
+  ['上肢规划','开发准备 · 验证抬臂、携物和撤回轨迹',[
+    'K01 43 可达货层与候选站位',
+    'K02 44 机器人与环境碰撞模型',
+    'K03 54 观察视场与遮挡检查',
+    'K06 44 抬臂中间点与速度约束',
+    'K08 42 空手抬臂跟踪误差',
+    'K09 42 携物包络与撤离路径'
+  ]],
+  ['多品类与新品','扩展流程 · 模板验证通过后上架',[
+    'P01 15 SKU、材质与禁夹区',
+    'P02 54 瓶轴与夹持带',
+    'P03 54 罐体轴线与反光剔除',
+    'P04 54 盒面朝向与可夹对面',
+    'P05 54 袋体支撑区与封口位置',
+    'P06 47 提交多姿态与固定模板对照',
+    'P07 12 按件调度与部分交付明细',
+    'U01 75 新品多视角图与规格',
+    'U02 55 新品识别特征及易混项',
+    'U03 54 新品模板与试抓计划',
+    'U04 71 确认发布或回滚商品版本'
+  ]],
+  ['交互与营销','并行流程 · 排队、方言、导购与营销',[
+    'C01 10 排位与预计等待时间',
+    'C02 00 取货期间独立答疑',
+    'C03 00 方言音频分段与转写',
+    'C04 01 预算、偏好、商品与数量',
+    'C05 10 复述组合订单并重新确认',
+    'M01 00 匿名驻足及会话计数',
+    'M02 02 迎宾动作请求与空闲检查',
+    'M03 10 发送活动与领券入口',
+    'M04 17 核销回执与逐日转化统计',
+    'M05 00 多轮追问与需求更新',
+    'M06 10 在售搭配及推荐理由',
+    'M07 10 偏好变化或缺货时给出替代'
+  ]],
+  ['集成与验收','模拟订单、实机首单、异常对照和长测',[
+    'T01 12 回放模拟支付与重复回调',
+    'T02 27 逐件证据与实物核对',
+    'T03 72 异常注入与恢复结果',
+    'T04 77 分级长测与停机记录',
+    'T05 27 版本、配置与复现记录',
+    'T06 77 营业交接与盘点'
+  ]]
+];
+const $ = id => document.getElementById(id);
+const viewport = $('viewport');
+const board = $('board');
+const records = new Map(tasks.map(([id,title,evidence,pre,work,accept,fail,priority,module]) =>
+  [id,{id,title,evidence,pre,work,accept,fail,priority,module,done:false,updated:''}]));
+const groups = [];
+const colors = ['#19908c','#397abc','#6058a3','#237684','#3864aa','#764da4','#197b67','#9b643a'];
+const counters = departments.map((name,index) => {
+  const head = document.createElement('div');
+  head.style.setProperty('--lane',colors[index]);
+  const counter = document.createElement('small');
+  head.append(name,counter);
+  $('heads').append(head);
+  return counter;
+});
+for(const module of new Set(tasks.map(task => task[8]))) $('module').add(new Option(module,module));
+
+function createStep(text,group) {
+  const [id,pair,...parts] = text.split(' ');
+  const task = records.get(id);
+  const [from,to] = [...pair].map(Number);
+  const message = parts.join(' ');
+  const gap = Math.abs(from-to);
+  const row = document.createElement('div');
+  row.className = 'flow' + (gap ? '' : ' local') + (id.startsWith('R') ? ' exception' : '');
+  if(gap) {
+    const line = document.createElement('div');
+    line.className = 'line' + (from>to ? ' reverse' : '');
+    line.style.left = (Math.min(from,to)+0.5)*288+'px';
+    line.style.width = gap*288+'px';
+    row.append(line);
+  }
+  const node = document.createElement('div');
+  node.className = 'node' + (gap>1 ? ' wide' : '');
+  node.style.left = (from+to+1)*144+'px';
+  const check = document.createElement('input');
+  check.type = 'checkbox';
+  check.disabled = true;
+  check.setAttribute('aria-label','完成 '+id+' '+task.title);
+  check.onchange = () => update(task,check.checked);
+  const button = document.createElement('button');
+  const route = gap ? departments[from]+' → '+departments[to] : departments[from]+' · 内部';
+  button.title = route+' · '+message;
+  button.innerHTML = '<strong><b>'+id+'</b>'+task.title+'</strong><small>'+message+'</small>';
+  button.onclick = () => showDetail(task);
+  node.append(check,button);
+  row.append(node);
+  group.section.append(row);
+  Object.assign(task,{row,node,check,from,to,message,route});
+  task.keywords = [id,task.title,task.work,task.accept,task.module,route,message].join(' ').toLowerCase();
+  group.items.push(task);
+}
+
+for(const [label,note,steps] of phases) {
+  const section = document.createElement('section');
+  section.innerHTML = '<div class="phase"><div><b>'+label+'</b><em></em><span>'+note+'</span></div></div>';
+  const group = {section,items:[],count:section.querySelector('em')};
+  $('jump').add(new Option(label,groups.length));
+  groups.push(group);
+  $('tracks').append(section);
+  for(const step of steps) createStep(step,group);
+}
+
+const stages = ['待开始','进行中','待验收','已完成'];
+const modules = new Map();
+for(const task of records.values()) {
+  task.stage = initialStage(task);
+  task.dependencies = task.pre==='—' ? [] : task.pre.split(',').map(id=>records.get(id));
+  if(!modules.has(task.module)) modules.set(task.module,[]);
+  modules.get(task.module).push(task);
+}
+
+function initialStage(task) {
+  if(task.evidence==='进行中') return '进行中';
+  if(['已实测','已有产物'].includes(task.evidence)) return '待验收';
+  return '待开始';
+}
+
+const moduleNames = {
+  A:'系统与控制权', H:'夹爪与持物检测', V:'视觉与手眼标定', N:'建图与导航',
+  K:'上肢运动规划', B:'咨询与订单', G:'商品抓取', D:'交付与结算',
+  R:'异常恢复', P:'多品类与多件', U:'新品上架', C:'并发与方言',
+  M:'营销与导购', T:'集成与验收'
+};
+const menuItems = new Map();
+for(const [module,items] of [['',[...records.values()]],...modules]) {
+  const button = document.createElement('button');
+  const key = items[0].id[0];
+  button.innerHTML = '<span>'+(module?key+'　'+moduleNames[key]:'全部功能板块')+'</span><small></small>';
+  button.title = module || '全部功能板块';
+  button.onclick = () => {
+    $('module').value=module;
+    refresh();
+    $('columns').scrollTop=0;
+  };
+  $('menu').append(button);
+  menuItems.set(module,{button,items});
+}
+const lists = stages.map((name,index)=>{
+  const column = document.createElement('section');
+  column.style.setProperty('--tone',['#637791','#2b6dc1','#b56913','#078369'][index]);
+  column.innerHTML='<h3>'+name+' <span></span></h3><div></div>';
+  column.ondragover = event => {
+    if(!writing && ready && event.dataTransfer.types.includes('application/x-x2-task')) {
+      event.preventDefault();
+      column.classList.add('target');
+    }
+  };
+  column.ondragleave = event => {
+    if(!column.contains(event.relatedTarget)) column.classList.remove('target');
+  };
+  column.ondrop = event => {
+    event.preventDefault();
+    column.classList.remove('target');
+    const task=records.get(event.dataTransfer.getData('application/x-x2-task'));
+    if(task && task.stage!==name && ready && !writing) update(task,name==='已完成',name);
+  };
+  $('columns').append(column);
+  return column;
+});
+
+function revealFlow(task) {
+  switchSheet(false);
+  resetFilters();
+  focusOn(task.node);
+}
+
+function makeCard(task) {
+  const card=document.createElement('article');
+  card.draggable=true;
+  card.dataset.id=task.id;
+  card.ondragstart=event=>{
+    event.dataTransfer.setData('application/x-x2-task',task.id);
+    event.dataTransfer.effectAllowed='move';
+  };
+  card.ondragend=()=>lists.forEach(list=>list.classList.remove('target'));
+  const missing=task.dependencies.filter(dep=>!dep.done);
+  const note=missing.length?'待完成前置  '+missing.map(dep=>dep.id).join(' · '):'前置条件已满足';
+  card.innerHTML='<small>'+task.id+'　'+moduleNames[task.id[0]]+'<b>'+task.priority+'</b></small>'+
+    '<button class="openTask">'+task.title+'</button>'+
+    '<p>'+task.accept+'</p><div class="deps"></div>'+
+    '<div class="actions"><select aria-label="'+task.id+' 状态"></select><button>定位泳道 ↗</button></div>';
+  card.querySelector('.openTask').onclick=()=>showDetail(task);
+  const deps=card.querySelector('.deps');
+  deps.textContent=task.done?'已完成':note;
+  if(missing.length && !task.done) deps.classList.add('pending');
+  deps.title=missing.map(dep=>dep.title).join('、');
+  const select=card.querySelector('select');
+  for(const name of stages) select.add(new Option(name,name));
+  select.value=task.stage;
+  select.disabled=!ready || writing;
+  select.onchange=()=>update(task,select.value==='已完成',select.value);
+  card.querySelector('.actions button').onclick=()=>revealFlow(task);
+  return card;
+}
+function renderKanban() {
+  if($('kanban').hidden) return;
+  for(const [module,{button,items}] of menuItems) {
+    button.setAttribute('aria-pressed',module===$('module').value);
+    button.querySelector('small').textContent=items.filter(t=>t.done).length+' / '+items.length;
+  }
+  const visible=[...records.values()].filter(task=>!task.row.hidden);
+  for(const [i,column] of lists.entries()) {
+    const items=visible.filter(task=>task.stage===stages[i]);
+    column.querySelector('span').textContent=items.length;
+    column.querySelector('div').replaceChildren(...items.map(makeCard));
+  }
+}
+function switchSheet(functional) {
+  $('kanban').hidden=!functional;
+  $('viewport').hidden=functional;
+  document.body.classList.toggle('functional',functional);
+  $('flowTab').setAttribute('aria-pressed',!functional);
+  $('boardTab').setAttribute('aria-pressed',functional);
+  location.hash=functional?'modules':'flow';
+  renderKanban();
+}
+$('flowTab').onclick=()=>switchSheet(false);
+$('boardTab').onclick=()=>switchSheet(true);
+window.onhashchange=()=>switchSheet(location.hash==='#modules');
+
+function showDetail(task) {
+  const info = $('info');
+  info.replaceChildren();
+  const title = document.createElement('h2');
+  title.textContent = task.id+'　'+task.title;
+  info.append(title);
+  const state = task.stage;
+  const time = task.updated ? ' · '+new Date(task.updated).toLocaleString() : '';
+  for(const [label,value] of [
+    ['进度',state+time],['原始记录',task.evidence+' · '+task.priority+' · '+task.module],
+    [task.route,task.message],['操作',task.work],['验收证据',task.accept],['失败处理',task.fail],
+    ['前置任务',task.pre==='—' ? '无' : '']
+  ]) {
+    const h = document.createElement('h3');
+    h.textContent = label;
+    const p = document.createElement('p');
+    p.textContent = value;
+    info.append(h,p);
+  }
+  if(task.pre!=='—') for(const id of task.pre.split(',')) {
+    const other = records.get(id);
+    const link = document.createElement('button');
+    link.textContent = (other.done?'✓ ':'')+id+' '+other.title;
+    link.onclick = () => {
+      $('detail').close();
+      revealFlow(other);
+    };
+    info.append(link);
+  }
+  $('detail').showModal();
+}
+$('close').onclick = () => $('detail').close();
+
+function refresh() {
+  const term = $('search').value.trim().toLowerCase();
+  const status = $('status').value;
+  let visible = 0, completed = 0;
+  const stats = departments.map(()=>[0,0]);
+  for(const group of groups) {
+    let done = 0, shown = 0;
+    for(const task of group.items) {
+      const state = task.done ? '已完成' : '未完成';
+      const match = /^[a-z]\d{2}$/.test(term) ? task.id.toLowerCase()===term : task.keywords.includes(term);
+      task.row.hidden = !match || (status && state!==status && task.stage!==status && (status==='进行中' || status!==task.evidence))
+        || ($('module').value && $('module').value!==task.module)
+        || ($('priority').value && $('priority').value!==task.priority);
+      task.check.checked = task.done;
+      task.row.classList.toggle('done',task.done);
+      if(!task.row.hidden) shown++;
+      if(task.done) done++;
+      stats[task.from][0] += Number(task.done);
+      stats[task.from][1]++;
+    }
+    group.count.textContent = done+' / '+group.items.length;
+    group.section.hidden = !shown;
+    visible += shown;
+    completed += done;
+  }
+  counters.forEach((el,index)=>{
+    el.textContent = stats[index].join(' / ');
+    el.title = '按发起部门统计完成项';
+  });
+  $('total').textContent = completed+' / '+records.size+' 已完成';
+  $('progress').value = completed;
+  renderKanban();
+  $('matches').textContent = visible===records.size ? '' : visible+' 项';
+}
+function focusOn(node) {
+  node.scrollIntoView({block:'center',inline:'center'});
+  node.querySelector('button').focus({preventScroll:true});
+}
+function resetFilters() {
+  for(const id of ['search','module','priority','status','jump']) $(id).value='';
+  refresh();
+}
+$('reset').onclick = () => { resetFilters(); viewport.scrollTo(0,0); };
+for(const id of ['search','module','priority','status']) $(id).oninput = () => {
+  refresh();
+  if(!$('kanban').hidden) {
+    $('columns').scrollTop=0;
+    return;
+  }
+  const visible = [...records.values()].filter(task=>!task.row.hidden);
+  viewport.scrollTo(0,0);
+  if(visible.length===1) visible[0].node.scrollIntoView({inline:'center',block:'center'});
+};
+$('jump').onchange = () => {
+  if($('jump').value==='') return;
+  const group = groups[Number($('jump').value)];
+  resetFilters();
+  const position = group.section.getBoundingClientRect().top - $('heads').getBoundingClientRect().bottom;
+  viewport.scrollBy(0,position);
+  const first = group.items[0].node.getBoundingClientRect();
+  viewport.scrollLeft += first.left + first.width/2 - viewport.clientWidth/2;
+};
+
+let zoom = 1;
+function resize(next,x=viewport.clientWidth/2,y=viewport.clientHeight/2) {
+  next = Math.min(2,Math.max(0.18,next));
+  const ratio = next/zoom;
+  const left = (viewport.scrollLeft+x)*ratio-x;
+  const top = (viewport.scrollTop+y)*ratio-y;
+  zoom = next;
+  board.style.zoom = zoom;
+  viewport.scrollTo(left,top);
+  $('scale').textContent = Math.round(zoom*100)+'%';
+}
+$('minus').onclick = () => resize(zoom/1.15);
+$('plus').onclick = () => resize(zoom*1.15);
+$('scale').onclick = () => resize(1);
+$('fit').onclick = () => resize(viewport.clientWidth/2304);
+viewport.addEventListener('wheel', event => {
+  if(!event.ctrlKey) return;
+  event.preventDefault();
+  resize(zoom*(event.deltaY>0?1/1.12:1.12),event.clientX,event.clientY-viewport.getBoundingClientRect().top);
+},{passive:false});
+let drag;
+viewport.onpointerdown = event => {
+  if(event.button!==1 && (event.button!==0 || event.target.closest('.node'))) return;
+  if(event.pointerType==='touch') return;
+  event.preventDefault();
+  viewport.setPointerCapture(event.pointerId);
+  drag = {x:event.clientX+viewport.scrollLeft,y:event.clientY+viewport.scrollTop};
+  viewport.classList.add('drag');
+};
+viewport.onpointermove = event => {
+  if(drag) viewport.scrollTo(drag.x-event.clientX,drag.y-event.clientY);
+};
+viewport.onlostpointercapture = () => { drag=null; viewport.classList.remove('drag'); };
+viewport.onauxclick = event => event.preventDefault();
+
+const direct = location.protocol==='file:';
+let handle, ready=false, previous='', reading=null, writing=false;
+function showStatus(text,error=false) {
+  $('sync').textContent = text;
+  $('sync').classList.toggle('error',error);
+}
+function setEnabled(enabled) {
+  for(const task of records.values()) task.check.disabled = !enabled;
+  for(const select of $('columns').querySelectorAll('select')) select.disabled=!enabled;
+}
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  if(!['编号,任务,完成,更新时间','编号,任务,完成,更新时间,阶段'].includes(lines.shift())) throw Error('请选择项目进度.csv');
+  return lines.map(line=>line.split(','));
+}
+function validate(rows) {
+  for(const row of rows) {
+    const task=records.get(row[0]);
+    if(!task) throw Error('未知任务编号');
+    if(row.length===4) row.push(initialStage(task));
+    if(row[2]==='1') row[4]='已完成';
+    else if(row[4]==='已完成') row[4]='待验收';
+  }
+  if(rows.length!==records.size || new Set(rows.map(row=>row[0])).size!==records.size ||
+    rows.some(row=>row.length!==5 || !stages.includes(row[4]) || !['0','1'].includes(row[2]))) {
+    throw Error('CSV 内容异常，请核对编号和完成值');
+  }
+  return rows;
+}
+async function request(change) {
+  if(!direct) {
+    const options = change ? {method:'POST',body:JSON.stringify(change),headers:{'Content-Type':'application/json'}} : {};
+    const response = await fetch('/progress',options);
+    if(!response.ok) throw Error('读写失败，请检查启动终端与 CSV');
+    return validate(await response.json());
+  }
+  const file = await handle.getFile();
+  const rows = validate(parseCSV(await file.text()));
+  if(change) {
+    const row = rows.find(item=>item[0]===change.id);
+    row[2] = change.done?'1':'0';
+    row[3] = new Date().toISOString();
+    row[4] = change.stage;
+    const output = await handle.createWritable();
+    await output.write('\uFEFF编号,任务,完成,更新时间,阶段\r\n'+rows.map(item=>item.join(',')).join('\r\n')+'\r\n');
+    await output.close();
+  }
+  return rows;
+}
+function apply(rows) {
+  const current = JSON.stringify(rows);
+  if(current!==previous) {
+    for(const [id,,done,updated,stage] of rows) Object.assign(records.get(id),{done:done==='1',updated,stage});
+    previous = current;
+    refresh();
+  }
+  ready=true;
+  setEnabled(!writing);
+  showStatus('已同步 · 项目进度.csv');
+}
+function sync() {
+  if(reading || writing || (direct && !handle)) return;
+  reading = readProgress().finally(() => { reading=null; });
+}
+async function readProgress() {
+  try {
+    apply(await request());
+  } catch(error) {
+    ready=false;
+    setEnabled(false);
+    showStatus(error.message,true);
+  }
+}
+async function update(task,done,stage=done?'已完成':'待验收') {
+  if(!ready || writing) return;
+  writing=true;
+  setEnabled(false);
+  try {
+    if(reading) await reading;
+    if(!ready) return;
+    setEnabled(false);
+    task.check.checked=done;
+    showStatus('正在写入 CSV…');
+    apply(await request({id:task.id,done,stage}));
+  } catch(error) {
+    renderKanban();
+    showStatus('保存失败 · '+error.message,true);
+  } finally {
+    writing=false;
+    task.check.checked=task.done;
+    setEnabled(ready);
+  }
+}
+if(direct) {
+  $('bind').hidden=false;
+  $('download').hidden=true;
+  showStatus('关联同目录 CSV 后可勾选');
+  $('bind').onclick = async () => {
+    if(!window.showOpenFilePicker) return showStatus('请运行 python3 启动看板.py',true);
+    try {
+      const [file] = await showOpenFilePicker({types:[{description:'项目进度',accept:{'text/csv':['.csv']}}]});
+      if(file.name!=='项目进度.csv') throw Error('请选择项目进度.csv');
+      if(await file.requestPermission({mode:'readwrite'})!=='granted') throw Error('需要文件读写权限');
+      handle=file;
+      sync();
+    } catch(error) {if(error.name!=='AbortError') showStatus(error.message,true);}
+  };
+}
+refresh();
+resize(Math.min(1,Math.max(0.83,viewport.clientWidth/2304)),0,0);
+switchSheet(location.hash==='#modules');
+sync();
+setInterval(sync,1500);
+</script>
+</html>

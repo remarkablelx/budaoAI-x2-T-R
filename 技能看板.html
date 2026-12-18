@@ -512,7 +512,7 @@ function revealFlow(task) {
 
 function makeCard(task) {
   const card=document.createElement('article');
-  card.draggable=true;
+  card.draggable=!pagesMode;
   card.dataset.id=task.id;
   card.ondragstart=event=>{
     event.dataTransfer.setData('application/x-x2-task',task.id);
@@ -557,12 +557,10 @@ function switchSheet(functional) {
   document.body.classList.toggle('functional',functional);
   $('flowTab').setAttribute('aria-pressed',!functional);
   $('boardTab').setAttribute('aria-pressed',functional);
-  location.hash=functional?'modules':'flow';
   renderKanban();
 }
 $('flowTab').onclick=()=>switchSheet(false);
 $('boardTab').onclick=()=>switchSheet(true);
-window.onhashchange=()=>switchSheet(location.hash==='#modules');
 
 function showDetail(task) {
   const info = $('info');
@@ -696,14 +694,17 @@ viewport.onlostpointercapture = () => { drag=null; viewport.classList.remove('dr
 viewport.onauxclick = event => event.preventDefault();
 
 const direct = location.protocol==='file:';
+const pagesMode = location.hostname==='remarkablelx.github.io';
+if(pagesMode && location.hash) history.replaceState(null,'',location.pathname+location.search);
 let handle, ready=false, previous='', reading=null, writing=false;
 function showStatus(text,error=false) {
   $('sync').textContent = text;
   $('sync').classList.toggle('error',error);
 }
 function setEnabled(enabled) {
-  for(const task of records.values()) task.check.disabled = !enabled;
-  for(const select of $('columns').querySelectorAll('select')) select.disabled=!enabled;
+  const canEdit = enabled && !pagesMode;
+  for(const task of records.values()) task.check.disabled = !canEdit;
+  for(const select of $('columns').querySelectorAll('select')) select.disabled=!canEdit;
 }
 function parseCSV(text) {
   const lines = text.trim().split(/\r?\n/);
@@ -725,6 +726,12 @@ function validate(rows) {
   return rows;
 }
 async function request(change) {
+  if(pagesMode) {
+    if(change) throw Error('GitHub Pages 看板为只读，请在本地修改 CSV 后提交');
+    const response = await fetch('./项目进度.csv?ts='+Date.now(),{cache:'no-store'});
+    if(!response.ok) throw Error('无法读取同目录的项目进度.csv');
+    return validate(parseCSV(await response.text()));
+  }
   if(!direct) {
     const options = change ? {method:'POST',body:JSON.stringify(change),headers:{'Content-Type':'application/json'}} : {};
     const response = await fetch('/progress',options);
@@ -753,7 +760,7 @@ function apply(rows) {
   }
   ready=true;
   setEnabled(!writing);
-  showStatus('已同步 · 项目进度.csv');
+  showStatus(pagesMode?'只读展示 · 项目进度.csv':'已同步 · 项目进度.csv');
 }
 function sync() {
   if(reading || writing || (direct && !handle)) return;
@@ -802,11 +809,15 @@ if(direct) {
       sync();
     } catch(error) {if(error.name!=='AbortError') showStatus(error.message,true);}
   };
+} else if(pagesMode) {
+  $('download').href='./项目进度.csv';
+  showStatus('正在读取 GitHub Pages 进度…');
+  setEnabled(false);
 }
 refresh();
 resize(Math.min(1,Math.max(0.83,viewport.clientWidth/2304)),0,0);
-switchSheet(location.hash==='#modules');
+switchSheet(false);
 sync();
-setInterval(sync,1500);
+setInterval(sync,pagesMode?30000:1500);
 </script>
 </html>
